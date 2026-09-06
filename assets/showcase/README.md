@@ -17,4 +17,3 @@ height.
 Keep source textures beside the model, use meters, apply transforms before
 export, and prefer +Y up. Imported cameras and lights should remain disabled so
 the studio lighting and framing stay consistent between assets.
-

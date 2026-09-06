@@ -198,6 +198,8 @@ def validate_clean_package(errors: list[str]) -> None:
         ROOT / "README.md",
         ROOT / "shaders/mesh_lines.gdshader",
         ROOT / "tools/validate_godot.sh",
+        ROOT / "tools/live_test_asset_cleanup.py",
+        ROOT / "tools/live_asset_smoke_test.gd",
         ROOT / "tools/render_godot_movie.sh",
         ROOT / "tools/blender/build_showcase.py",
         ROOT / "docs/filming_guide.md",

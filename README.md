@@ -161,6 +161,8 @@ materials/                        self-contained studio materials
 shaders/mesh_lines.gdshader       scale-compensated textured wire overlay
 tools/render_godot_movie.sh       fixed-frame Godot capture
 tools/validate_godot.sh           two imports plus native smoke test
+tools/live_test_asset_cleanup.py  PLY/BIN sync, API gates, and managed live test
+tools/live_asset_smoke_test.gd    engine-native generated-GLB load assertion
 tools/blender/                    Blender generator and validator
 recordings/                       intended movie output folder
 ```

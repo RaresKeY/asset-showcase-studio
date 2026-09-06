@@ -3,6 +3,7 @@
 recordings/*
 !recordings/.gitkeep
 renders/
+/assets/showcase/asset-cleanup-live-test/
 *.avi
 *.mp4
 *.mov
@@ -10,4 +11,3 @@ renders/
 *.blend2
 __pycache__/
 *.pyc
-

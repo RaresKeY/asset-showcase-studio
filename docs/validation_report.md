@@ -1,6 +1,6 @@
 # Validation report
 
-Review date: 2026-08-05
+Review date: 2026-08-10
 
 ## Passed in the build environment
 
@@ -29,11 +29,8 @@ Review date: 2026-08-05
   editor.
 - The Blender set-builder return annotation matches its three returned objects.
 
-## Requires local engine verification
+## Local engine verification
 
-The review environment did not contain Godot, Blender, a display server,
-Vulkan, or a GPU. It therefore could not perform a clean Godot import, native
-scene parse, shader compilation, Forward+ render comparison, `.blend`
-generation, or Blender render. Run `tools/validate_godot.sh` with Godot 4.7 (the
-wrapper rejects the wrong engine series) and inspect one smooth/mesh-line
-screenshot pair before treating the visual path as engine-verified.
+Godot 4.7.0 passed the two-import baseline wrapper and its native scene smoke
+test through the shared NVIDIA-CDI runner on 2026-08-10. Blender generation/rendering
+and the smooth/mesh-line visual comparison remain separate manual gates.
