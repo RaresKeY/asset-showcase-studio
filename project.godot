@@ -6,6 +6,7 @@ config_version=5
 [application]
 
 config/name="Asset Showcase Studio"
+config/icon="res://icon.png"
 run/main_scene="res://scenes/showcase_studio.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
