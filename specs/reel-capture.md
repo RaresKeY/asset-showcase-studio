@@ -15,3 +15,5 @@ Offscreen runs keep project-scoped Godot user data and shader caches in ignored 
 `--assemble-only` rebuilds delivery from matching filmed geometry without re-recording. Caption-only changes are allowed during reuse. `captions.ass` uses explicit 1920×1080 coordinates with a 42 px heading and 24 px detail, 48 px top/left margins and short fades; SRT is retained for external editors. Capture checkpoints preserve completed clip provenance if a later shot fails.
 
 Encoding uses H.264 CRF 18, fast preset and four CPU threads. Successful runs retire numbered shot outputs beyond the current plan length; other folder contents are preserved. Assembly-only editing skips the Godot import/capture stage.
+
+Every successful edit automatically replaces `review_NN.png` at native resolution, `poster.png` and `contact_sheet.png` from the finished captioned video. The manifest includes delivery SHA-256, codec, pixel format, size and frame count. A shortened plan retires its superseded review frames, so selected-section regeneration cannot retain old screenshot proof as current.

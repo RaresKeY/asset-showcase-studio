@@ -1,11 +1,42 @@
 #!/usr/bin/env python3
 """Render a finite JSON shot list with hardware Godot; encode bounded intermediates."""
-import argparse, json, subprocess, hashlib
+import argparse, json, subprocess, hashlib, math, shutil
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 def run(args, **kw):
     subprocess.run([str(x) for x in args], check=True, **kw)
+
+def make_review_gallery(out, plan):
+    """Publish proof from this completed edit, replacing obsolete generated frames."""
+    video = out/'pc_components_devlog.mp4'
+    info = json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(video)],text=True))
+    streams = info['streams']
+    frames = sum(round(float(shot['seconds'])*int(plan.get('fps',30))) for shot in plan['shots'])
+    if len(streams) != 1 or streams[0]['codec_name'] != 'h264' or int(streams[0]['nb_frames']) != frames:
+        raise RuntimeError('Final delivery must be silent H.264 with the planned frame count')
+    start, frame_numbers = 0.0, []
+    fps = int(plan.get('fps',30))
+    for index, shot in enumerate(plan['shots'],1):
+        count = round(float(shot['seconds'])*fps)
+        middle = start + count/fps/2
+        frame_numbers.append(round(middle*fps))
+        target = out/f'review_{index:02}.png'
+        temporary = target.with_suffix('.pending.png')
+        run(['ffmpeg','-v','error','-y','-ss',str(middle),'-i',video,'-frames:v','1',temporary])
+        temporary.replace(target)
+        start += count/fps
+    selection = '+'.join(f'eq(n,{frame})' for frame in frame_numbers)
+    temporary = out/'contact_sheet.pending.png'
+    run(['ffmpeg','-v','error','-y','-i',video,'-vf',f"select='{selection}',scale=640:360,tile=3x{math.ceil(len(plan['shots'])/3)}",'-frames:v','1',temporary])
+    temporary.replace(out/'contact_sheet.png')
+    shutil.copyfile(out/'review_01.png',out/'poster.pending.png')
+    (out/'poster.pending.png').replace(out/'poster.png')
+    for candidate in out.glob('review_*.png'):
+        number = candidate.stem.removeprefix('review_')
+        if number.isdigit() and int(number) > len(plan['shots']):
+            candidate.unlink()
+    return {'file':video.name,'sha256':hashlib.sha256(video.read_bytes()).hexdigest(),'bytes':video.stat().st_size,'codec':'H.264','pixel_format':streams[0]['pix_fmt'],'frames':frames,'audio_streams':0,'review':'Native-resolution middle frames, poster and contact sheet derive from the final captioned encode'}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -89,7 +120,8 @@ def main():
     run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',out/'concat.txt','-c','copy','-an','-movflags','+faststart',out/'pc_components_clean.mp4'])
     # Deliver captions as burned-in text and retain clean footage plus editable SRT.
     run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset','fast','-threads','4','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
-    (out/'manifest.json').write_text(json.dumps({'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
+    delivery = make_review_gallery(out, plan)
+    (out/'manifest.json').write_text(json.dumps({'delivery':delivery,'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
     for candidate in out.iterdir():
         if candidate.stem.isdigit() and int(candidate.stem) > len(plan['shots']) and candidate.suffix in {'.mp4','.avi','.json','.log','.png'}:
             candidate.unlink()
