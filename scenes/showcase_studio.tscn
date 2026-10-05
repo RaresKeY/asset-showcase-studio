@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/showcase_studio.gd" id="1_studio"]
 [ext_resource type="Script" path="res://scripts/turntable.gd" id="2_turntable"]
@@ -12,6 +12,15 @@
 [ext_resource type="Material" path="res://materials/cyan_emissive.tres" id="10_cyan"]
 [ext_resource type="Material" path="res://materials/magenta_emissive.tres" id="11_magenta"]
 
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_neutral"]
+sky_top_color = Color(0.32, 0.36, 0.42, 1)
+sky_horizon_color = Color(0.65, 0.68, 0.72, 1)
+ground_bottom_color = Color(0.12, 0.14, 0.17, 1)
+ground_horizon_color = Color(0.4, 0.43, 0.47, 1)
+
+[sub_resource type="Sky" id="Sky_neutral"]
+sky_material = SubResource("SkyMaterial_neutral")
+
 [sub_resource type="Environment" id="Environment_studio"]
 background_mode = 1
 background_color = Color(0.008, 0.01, 0.017, 1)
@@ -20,6 +29,7 @@ ambient_light_color = Color(0.6, 0.63, 0.68, 1)
 ambient_light_energy = 0.45
 ambient_light_sky_contribution = 0.0
 reflected_light_source = 0
+sky = SubResource("Sky_neutral")
 tonemap_mode = 4
 glow_enabled = true
 glow_intensity = 0.65

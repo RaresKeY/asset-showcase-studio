@@ -145,6 +145,9 @@ func _capture_frame() -> void:
 func _apply_lighting_preset(index: int) -> void:
 	_lighting_preset = index
 	var neutral := _lighting_preset == 1
+	# Neutral material inspection needs an environment reflection, not a black room.
+	$StudioReflectionProbe.visible = not neutral
+	$WorldEnvironment.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if neutral else Environment.REFLECTION_SOURCE_BG
 	$Lighting/KeyLight.light_color = neutral_key_color if neutral else key_color
 	$Lighting/KeyLight.light_energy = neutral_key_energy if neutral else key_energy
 	$Lighting/RimLight.light_color = neutral_rim_color if neutral else rim_color
