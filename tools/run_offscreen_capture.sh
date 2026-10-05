@@ -81,6 +81,7 @@ inner=(
   --lock-timeout "$LOCK_TIMEOUT"
   --volume "$common_git:$common_git:ro"
   --env "GODOT_OFFSCREEN_STATUS_PATH=$STATUS_CONTAINER"
+  --env "XDG_DATA_HOME=/workspace/artifacts/local_journal/offscreen_user_data"
   --
   bash -c '
     set +e

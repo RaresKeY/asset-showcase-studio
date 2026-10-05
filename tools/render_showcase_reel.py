@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('plan', type=Path)
     parser.add_argument('output', type=Path, help='Output folder inside this project')
+    parser.add_argument('--only', type=int, action='append', help='Regenerate only these one-based shot numbers; reuse matching captured shots')
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
     out = args.output.resolve()
@@ -18,6 +19,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out/'.gdignore').touch()
     fps = int(plan.get('fps', 30))
+    previous_path = out/'manifest.json'
+    previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
+    selected = set(args.only or range(1,len(plan.get('shots',[]))+1))
+    if not selected.issubset(set(range(1,len(plan.get('shots',[]))+1))):
+        parser.error('--only shot number is outside the plan')
     if not 1 <= fps <= 120 or not plan.get('shots'):
         raise ValueError('Expected fps 1..120 and at least one shot')
     runner = Path.home()/'workspace/godot-podman/bin/godot-podman'
@@ -26,29 +32,43 @@ def main():
     captions, clips, provenance = [], [], []
     start = 0.0
     for index, original in enumerate(plan['shots']):
-        shot = dict(json.loads(args.plan.read_text())['shots'][index])
+        shot = dict(original)
         frames = round(float(shot['seconds'])*fps)
         if frames < 2:
             raise ValueError('Each shot needs at least two frames')
         shot['frames'] = frames
         name = f'{index+1:02d}'
         path = out/f'{name}.json'
-        path.write_text(json.dumps(shot,indent=2)+'\n')
+        if index+1 in selected:
+            path.write_text(json.dumps(shot,indent=2)+'\n')
         avi, clip = out/f'{name}.avi', out/f'{name}.mp4'
-        print(f'Rendering {name}: {shot["title"]}', flush=True)
-        with (out/f'{name}.log').open('w') as log:
-            run([ROOT/'tools/run_offscreen_capture.sh','--purpose','showcase-reel','--resolution','1920x1080','--','godot','--verbose','--path','/workspace','--audio-driver','Dummy','--write-movie',f'/workspace/{relative}/{name}.avi','--fixed-fps',fps,'--resolution','1920x1080','--quit-after',frames+12,'--disable-vsync','res://scenes/reel_shot.tscn','--',f'--shot=res://{relative}/{name}.json'],stdout=log,stderr=subprocess.STDOUT)
-        logtext = (out/f'{name}.log').read_text()
-        if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
-            raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
-        run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
-        metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames','-of','json',str(clip)],text=True))['streams'][0]
-        if (metadata['width'], metadata['height'], int(metadata['nb_frames'])) != (1920,1080,frames):
-            raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
-        avi.unlink()
+        if index+1 in selected:
+            print(f'Rendering {name}: {shot["title"]}', flush=True)
+            with (out/f'{name}.log').open('w') as log:
+                run([ROOT/'tools/run_offscreen_capture.sh','--purpose','showcase-reel','--resolution','1920x1080','--','godot','--verbose','--path','/workspace','--audio-driver','Dummy','--write-movie',f'/workspace/{relative}/{name}.avi','--fixed-fps',fps,'--resolution','1920x1080','--quit-after',frames+12,'--disable-vsync','res://scenes/reel_shot.tscn','--',f'--shot=res://{relative}/{name}.json'],stdout=log,stderr=subprocess.STDOUT)
+            logtext = (out/f'{name}.log').read_text()
+            if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
+                raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
+            run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
+            metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames','-of','json',str(clip)],text=True))['streams'][0]
+            if (metadata['width'], metadata['height'], int(metadata['nb_frames'])) != (1920,1080,frames):
+                raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
+            avi.unlink()
+        else:
+            captured = previous.get('shots', [])
+            asset = ROOT/shot['asset'].removeprefix('res://')
+            if index >= len(captured) or captured[index].get('shot') != shot or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
+                raise RuntimeError(f'Shot {name} changed or is missing; include it with --only')
         clips.append(clip.name)
         asset = ROOT/shot['asset'].removeprefix('res://')
         provenance.append(dict(shot=shot,sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
+        checkpoints = previous.setdefault('shots', [])
+        while len(checkpoints) <= index:
+            checkpoints.append({})
+        checkpoints[index] = provenance[-1]
+        temporary = previous_path.with_suffix('.pending')
+        temporary.write_text(json.dumps(previous,indent=2)+'\n')
+        temporary.replace(previous_path)
         end = start + frames/fps
         def stamp(seconds):
             ms=round(seconds*1000); return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'

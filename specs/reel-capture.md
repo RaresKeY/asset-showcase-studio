@@ -7,3 +7,7 @@ The recorder imports with the prepared Godot 4.7 managed image and films through
 Each shot writes a temporary AVI, immediately encodes a silent H.264 MP4, then deletes that AVI. The final concatenation produces `pc_components_clean.mp4`, `captions.srt`, and captioned `pc_components_devlog.mp4`. Per-shot logs, JSON inputs and a manifest with asset SHA-256 hashes, capture settings and source commit stay with delivery. Source-save model packs and captures are ignored, reproducible snapshots; do not commit `.godot/` cache. Filming fails on missing hardware device evidence or script errors. Inspect representative frames and the resulting metadata before delivery.
 
 The generic recorder uses native Godot imports. Model interchange materials are only as exact as their source exporter; this workflow does not establish game shader equivalence. Asset owners supply their own shot lists and retain import provenance with local capture manifests.
+
+Offscreen runs keep project-scoped Godot user data and shader caches in ignored `artifacts/local_journal/offscreen_user_data/`, avoiding repeated shader compilation between component shots. User desktop application data remains separate.
+
+`--only N` is repeatable and regenerates selected one-based shots. Other clips are reused only when their saved recipe and source asset hash match the current plan; final concatenation/captions are rebuilt. This allows focused section updates after component tasks without re-recording the full reel.
