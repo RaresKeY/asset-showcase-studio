@@ -9,8 +9,8 @@ extends Node3D
 @export_range(0.0, 16.0, 0.1) var overhead_energy := 2.2
 @export var neutral_key_color := Color("fff7ec")
 @export var neutral_rim_color := Color("dce8ff")
-@export_range(0.0, 32.0, 0.1) var neutral_key_energy := 5.5
-@export_range(0.0, 32.0, 0.1) var neutral_rim_energy := 3.8
+@export_range(0.0, 32.0, 0.1) var neutral_key_energy := 3.0
+@export_range(0.0, 32.0, 0.1) var neutral_rim_energy := 2.2
 @export_category("Recording")
 @export var start_with_ui_visible := true
 @export var start_in_fly_camera := false

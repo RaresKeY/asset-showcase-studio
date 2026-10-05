@@ -18,7 +18,9 @@ func _ready() -> void:
 	studio.set_lighting_preset(1)
 	studio.overlay.visible = false
 	var environment: Environment = studio.get_node("WorldEnvironment").environment
-	environment.ambient_light_energy = 1.2
+	environment.ambient_light_energy = 0.45
+	environment.glow_enabled = false
+	studio.get_node("Lighting/OverheadLight").light_energy = 0.8
 	var slot: ShowcaseAssetSlot = studio.get_node("Stage/Turntable/AssetSlot")
 	slot.asset_fitted.connect(func(value: AABB) -> void: bounds = slot.global_transform * value)
 	var scene: PackedScene = load(str(shot["asset"])) as PackedScene

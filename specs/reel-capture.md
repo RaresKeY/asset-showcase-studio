@@ -17,3 +17,9 @@ Offscreen runs keep project-scoped Godot user data and shader caches in ignored 
 Encoding uses H.264 CRF 18, fast preset and four CPU threads. Successful runs retire numbered shot outputs beyond the current plan length; other folder contents are preserved. Assembly-only editing skips the Godot import/capture stage.
 
 Every successful edit automatically replaces `review_NN.png` at native resolution, `poster.png` and `contact_sheet.png` from the finished captioned video. The manifest includes delivery SHA-256, codec, pixel format, size and frame count. A shortened plan retires its superseded review frames, so selected-section regeneration cannot retain old screenshot proof as current.
+
+## Shadow and highlight presentation
+
+Neutral illumination uses restrained key/rim energy, local contact AO (0.25 m at the fitted stage scale), and 0.45 ambient energy. Reel directionals both cast shadows with a 15 m shadow range and soft angular sources; the fill is weaker than the key. Reel bloom is disabled so polished metal highlights retain shape. The opening PC shot reverses its yaw endpoints in the owning project's plan.
+
+Each captured shot records an appearance digest of the studio scenes, scripts, materials and project settings. Selective/assembly-only reuse rejects footage with a different digest, preventing lighting changes from silently retaining old frames.

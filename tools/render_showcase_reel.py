@@ -54,6 +54,9 @@ def main():
     fps = int(plan.get('fps', 30))
     previous_path = out/'manifest.json'
     previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
+    # Capture appearance changes must invalidate reused footage, even when the GLB is unchanged.
+    appearance_files = sorted([*(ROOT/'scenes').glob('*.tscn'), *(ROOT/'scripts').glob('*.gd'), *(ROOT/'materials').glob('*.tres'), ROOT/'project.godot'])
+    appearance_hash = hashlib.sha256(b''.join(str(path.relative_to(ROOT)).encode() + b'\0' + path.read_bytes() for path in appearance_files)).hexdigest()
     selected = set() if args.assemble_only else set(args.only or range(1,len(plan.get('shots',[]))+1))
     if not selected.issubset(set(range(1,len(plan.get('shots',[]))+1))):
         parser.error('--only shot number is outside the plan')
@@ -88,14 +91,14 @@ def main():
         else:
             captured = previous.get('shots', [])
             asset = ROOT/shot['asset'].removeprefix('res://')
-            if index >= len(captured) or {k:v for k,v in captured[index].get('shot', {}).items() if k not in ('title','subtitle')} != {k:v for k,v in shot.items() if k not in ('title','subtitle')} or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
+            if index >= len(captured) or captured[index].get('appearance_sha256') != appearance_hash or {k:v for k,v in captured[index].get('shot', {}).items() if k not in ('title','subtitle')} != {k:v for k,v in shot.items() if k not in ('title','subtitle')} or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
                 raise RuntimeError(f'Shot {name} changed or is missing; include it with --only')
         metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames,r_frame_rate','-of','json',str(clip)],text=True))['streams'][0]
         if (metadata['width'], metadata['height'], int(metadata['nb_frames']), metadata['r_frame_rate']) != (1920,1080,frames,f'{fps}/1'):
             raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
         clips.append(clip.name)
         asset = ROOT/shot['asset'].removeprefix('res://')
-        provenance.append(dict(shot=shot,sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
+        provenance.append(dict(shot=shot,appearance_sha256=appearance_hash,sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
         checkpoints = previous.setdefault('shots', [])
         while len(checkpoints) <= index:
             checkpoints.append({})
