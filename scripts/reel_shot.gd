@@ -27,7 +27,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var angles: Array = shot.get("rotation", [0, 0, 0])
-	slot.mount_scene(scene, str(shot["asset"]), Vector3(deg_to_rad(float(angles[0])), deg_to_rad(float(angles[1])), deg_to_rad(float(angles[2]))), true)
+	if not slot.mount_scene(scene, str(shot["asset"]), Vector3(deg_to_rad(float(angles[0])), deg_to_rad(float(angles[1])), deg_to_rad(float(angles[2]))), true):
+		push_error("Reel asset root must be Node3D")
+		get_tree().quit(1)
+		return
 	_pose(0.0)
 
 func _process(_delta: float) -> void:

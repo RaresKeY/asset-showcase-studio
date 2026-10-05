@@ -52,15 +52,15 @@ def main():
             if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
                 raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
             run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
-            metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames','-of','json',str(clip)],text=True))['streams'][0]
-            if (metadata['width'], metadata['height'], int(metadata['nb_frames'])) != (1920,1080,frames):
-                raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
             avi.unlink()
         else:
             captured = previous.get('shots', [])
             asset = ROOT/shot['asset'].removeprefix('res://')
             if index >= len(captured) or {k:v for k,v in captured[index].get('shot', {}).items() if k not in ('title','subtitle')} != {k:v for k,v in shot.items() if k not in ('title','subtitle')} or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
                 raise RuntimeError(f'Shot {name} changed or is missing; include it with --only')
+        metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames,r_frame_rate','-of','json',str(clip)],text=True))['streams'][0]
+        if (metadata['width'], metadata['height'], int(metadata['nb_frames']), metadata['r_frame_rate']) != (1920,1080,frames,f'{fps}/1'):
+            raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
         clips.append(clip.name)
         asset = ROOT/shot['asset'].removeprefix('res://')
         provenance.append(dict(shot=shot,sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
