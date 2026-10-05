@@ -29,8 +29,9 @@ def main():
     if not 1 <= fps <= 120 or not plan.get('shots'):
         raise ValueError('Expected fps 1..120 and at least one shot')
     runner = Path.home()/'workspace/godot-podman/bin/godot-podman'
-    with (out/'import.log').open('w') as log:
-        run([runner,'run','--project',ROOT,'--purpose','reel-import','--display','none','--image','localhost/godot-podman:4.7','--','godot','--headless','--path','/workspace','--editor','--import','--quit','--audio-driver','Dummy'],stdout=log,stderr=subprocess.STDOUT)
+    if selected:
+        with (out/'import.log').open('w') as log:
+            run([runner,'run','--project',ROOT,'--purpose','reel-import','--display','none','--image','localhost/godot-podman:4.7','--','godot','--headless','--path','/workspace','--editor','--import','--quit','--audio-driver','Dummy'],stdout=log,stderr=subprocess.STDOUT)
     captions, clips, provenance, ass_events = [], [], [], []
     start = 0.0
     for index, original in enumerate(plan['shots']):
@@ -51,7 +52,7 @@ def main():
             logtext = (out/f'{name}.log').read_text()
             if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
                 raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
-            run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
+            run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','fast','-threads','4','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
             avi.unlink()
         else:
             captured = previous.get('shots', [])
@@ -87,8 +88,11 @@ def main():
     (out/'captions.ass').write_text('[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,DejaVu Sans,42,&H00FFFFFF,&H00FFFFFF,&H00202020,&H80000000,-1,0,0,0,100,100,0,0,1,1,1,7,48,48,48,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'+''.join(ass_events))
     run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',out/'concat.txt','-c','copy','-an','-movflags','+faststart',out/'pc_components_clean.mp4'])
     # Deliver captions as burned-in text and retain clean footage plus editable SRT.
-    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
+    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset','fast','-threads','4','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
     (out/'manifest.json').write_text(json.dumps({'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
+    for candidate in out.iterdir():
+        if candidate.stem.isdigit() and int(candidate.stem) > len(plan['shots']) and candidate.suffix in {'.mp4','.avi','.json','.log','.png'}:
+            candidate.unlink()
     print(out/'pc_components_devlog.mp4',flush=True)
 
 if __name__ == '__main__':
