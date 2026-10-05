@@ -11,7 +11,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('plan', type=Path)
     parser.add_argument('output', type=Path, help='Output folder inside this project')
-    parser.add_argument('--only', type=int, action='append', help='Regenerate only these one-based shot numbers; reuse matching captured shots')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--only', type=int, action='append', help='Regenerate only these one-based shot numbers; reuse matching captured shots')
+    selection.add_argument('--assemble-only', action='store_true', help='Rebuild captions/delivery from unchanged captured footage')
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
     out = args.output.resolve()
@@ -21,7 +23,7 @@ def main():
     fps = int(plan.get('fps', 30))
     previous_path = out/'manifest.json'
     previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
-    selected = set(args.only or range(1,len(plan.get('shots',[]))+1))
+    selected = set() if args.assemble_only else set(args.only or range(1,len(plan.get('shots',[]))+1))
     if not selected.issubset(set(range(1,len(plan.get('shots',[]))+1))):
         parser.error('--only shot number is outside the plan')
     if not 1 <= fps <= 120 or not plan.get('shots'):
@@ -29,7 +31,7 @@ def main():
     runner = Path.home()/'workspace/godot-podman/bin/godot-podman'
     with (out/'import.log').open('w') as log:
         run([runner,'run','--project',ROOT,'--purpose','reel-import','--display','none','--image','localhost/godot-podman:4.7','--','godot','--headless','--path','/workspace','--editor','--import','--quit','--audio-driver','Dummy'],stdout=log,stderr=subprocess.STDOUT)
-    captions, clips, provenance = [], [], []
+    captions, clips, provenance, ass_events = [], [], [], []
     start = 0.0
     for index, original in enumerate(plan['shots']):
         shot = dict(original)
@@ -57,7 +59,7 @@ def main():
         else:
             captured = previous.get('shots', [])
             asset = ROOT/shot['asset'].removeprefix('res://')
-            if index >= len(captured) or captured[index].get('shot') != shot or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
+            if index >= len(captured) or {k:v for k,v in captured[index].get('shot', {}).items() if k not in ('title','subtitle')} != {k:v for k,v in shot.items() if k not in ('title','subtitle')} or captured[index].get('sha256') != hashlib.sha256(asset.read_bytes()).hexdigest() or not clip.is_file():
                 raise RuntimeError(f'Shot {name} changed or is missing; include it with --only')
         clips.append(clip.name)
         asset = ROOT/shot['asset'].removeprefix('res://')
@@ -73,12 +75,19 @@ def main():
         def stamp(seconds):
             ms=round(seconds*1000); return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
         captions.append(f'{index+1}\n{stamp(start)} --> {stamp(end)}\n{shot["title"]}\n{shot.get("subtitle", "")}\n')
+        def ass_stamp(seconds):
+            cs=round(seconds*100); return f'{cs//360000}:{cs//6000%60:02}:{cs//100%60:02}.{cs%100:02}'
+        def ass_text(value):
+            return str(value).replace('\\','/').replace('{','(').replace('}',')').replace('\n',r'\N')
+        text = r'{\fad(150,150)\fs42}' + ass_text(shot['title']) + r'\N{\fs24\b0}' + ass_text(shot.get('subtitle',''))
+        ass_events.append(f'Dialogue: 0,{ass_stamp(start)},{ass_stamp(end)},Default,,0,0,0,,{text}\n')
         start=end
     (out/'concat.txt').write_text(''.join(f"file '{name}'\n" for name in clips))
     (out/'captions.srt').write_text('\n'.join(captions))
+    (out/'captions.ass').write_text('[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,DejaVu Sans,42,&H00FFFFFF,&H00FFFFFF,&H00202020,&H80000000,-1,0,0,0,100,100,0,0,1,1,1,7,48,48,48,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'+''.join(ass_events))
     run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',out/'concat.txt','-c','copy','-an','-movflags','+faststart',out/'pc_components_clean.mp4'])
     # Deliver captions as burned-in text and retain clean footage plus editable SRT.
-    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"subtitles=captions.srt:force_style='Fontname=DejaVu Sans,Fontsize=22,Outline=1,Shadow=1,Alignment=7,MarginL=36,MarginV=32'",'-an','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
+    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
     (out/'manifest.json').write_text(json.dumps({'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
     print(out/'pc_components_devlog.mp4',flush=True)
 

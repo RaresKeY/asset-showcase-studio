@@ -11,3 +11,5 @@ The generic recorder uses native Godot imports. Model interchange materials are 
 Offscreen runs keep project-scoped Godot user data and shader caches in ignored `artifacts/local_journal/offscreen_user_data/`, avoiding repeated shader compilation between component shots. User desktop application data remains separate.
 
 `--only N` is repeatable and regenerates selected one-based shots. Other clips are reused only when their saved recipe and source asset hash match the current plan; final concatenation/captions are rebuilt. This allows focused section updates after component tasks without re-recording the full reel.
+
+`--assemble-only` rebuilds delivery from matching filmed geometry without re-recording. Caption-only changes are allowed during reuse. `captions.ass` uses explicit 1920×1080 coordinates with a 42 px heading and 24 px detail, 48 px top/left margins and short fades; SRT is retained for external editors. Capture checkpoints preserve completed clip provenance if a later shot fails.
