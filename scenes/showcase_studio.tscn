@@ -16,7 +16,7 @@
 background_mode = 1
 background_color = Color(0.008, 0.01, 0.017, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.26, 0.3, 0.42, 1)
+ambient_light_color = Color(0.6, 0.63, 0.68, 1)
 ambient_light_energy = 0.45
 ambient_light_sky_contribution = 0.0
 reflected_light_source = 0

@@ -20,6 +20,6 @@ Every successful edit automatically replaces `review_NN.png` at native resolutio
 
 ## Shadow and highlight presentation
 
-Neutral illumination uses restrained key/rim energy, local contact AO (0.25 m at the fitted stage scale), and 0.45 ambient energy. Reel directionals both cast shadows with a 15 m shadow range and soft angular sources; the fill is weaker than the key. Reel bloom is disabled so polished metal highlights retain shape. The opening PC shot reverses its yaw endpoints in the owning project's plan.
+Neutral illumination uses restrained key/rim energy, local contact AO (0.25 m at the fitted stage scale), and 0.45 ambient energy with a neutral mid-gray ambient color. Reel directionals both cast shadows with a 15 m shadow range and soft angular sources; the fill is weaker than the key. Reel bloom is disabled so polished metal highlights retain shape. The opening PC shot reverses its yaw endpoints in the owning project's plan.
 
 Each captured shot records an appearance digest of the studio scenes, scripts, materials and project settings. Selective/assembly-only reuse rejects footage with a different digest, preventing lighting changes from silently retaining old frames.
