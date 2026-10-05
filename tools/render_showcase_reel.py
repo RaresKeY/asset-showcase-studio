@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Render a finite JSON shot list with hardware Godot; encode bounded intermediates."""
+import argparse, json, subprocess, hashlib
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+
+def run(args, **kw):
+    subprocess.run([str(x) for x in args], check=True, **kw)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('plan', type=Path)
+    parser.add_argument('output', type=Path, help='Output folder inside this project')
+    args = parser.parse_args()
+    plan = json.loads(args.plan.read_text())
+    out = args.output.resolve()
+    relative = out.relative_to(ROOT)
+    out.mkdir(parents=True, exist_ok=True)
+    (out/'.gdignore').touch()
+    fps = int(plan.get('fps', 30))
+    if not 1 <= fps <= 120 or not plan.get('shots'):
+        raise ValueError('Expected fps 1..120 and at least one shot')
+    runner = Path.home()/'workspace/godot-podman/bin/godot-podman'
+    with (out/'import.log').open('w') as log:
+        run([runner,'run','--project',ROOT,'--purpose','reel-import','--display','none','--image','localhost/godot-podman:4.7','--','godot','--headless','--path','/workspace','--editor','--import','--quit','--audio-driver','Dummy'],stdout=log,stderr=subprocess.STDOUT)
+    captions, clips, provenance = [], [], []
+    start = 0.0
+    for index, original in enumerate(plan['shots']):
+        shot = dict(json.loads(args.plan.read_text())['shots'][index])
+        frames = round(float(shot['seconds'])*fps)
+        if frames < 2:
+            raise ValueError('Each shot needs at least two frames')
+        shot['frames'] = frames
+        name = f'{index+1:02d}'
+        path = out/f'{name}.json'
+        path.write_text(json.dumps(shot,indent=2)+'\n')
+        avi, clip = out/f'{name}.avi', out/f'{name}.mp4'
+        print(f'Rendering {name}: {shot["title"]}', flush=True)
+        with (out/f'{name}.log').open('w') as log:
+            run([ROOT/'tools/run_offscreen_capture.sh','--purpose','showcase-reel','--resolution','1920x1080','--','godot','--verbose','--path','/workspace','--audio-driver','Dummy','--write-movie',f'/workspace/{relative}/{name}.avi','--fixed-fps',fps,'--resolution','1920x1080','--quit-after',frames+12,'--disable-vsync','res://scenes/reel_shot.tscn','--',f'--shot=res://{relative}/{name}.json'],stdout=log,stderr=subprocess.STDOUT)
+        logtext = (out/f'{name}.log').read_text()
+        if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
+            raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
+        run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
+        metadata = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,nb_frames','-of','json',str(clip)],text=True))['streams'][0]
+        if (metadata['width'], metadata['height'], int(metadata['nb_frames'])) != (1920,1080,frames):
+            raise RuntimeError(f'Incorrect output dimensions/frame count: {metadata}')
+        avi.unlink()
+        clips.append(clip.name)
+        asset = ROOT/shot['asset'].removeprefix('res://')
+        provenance.append(dict(shot=shot,sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
+        end = start + frames/fps
+        def stamp(seconds):
+            ms=round(seconds*1000); return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
+        captions.append(f'{index+1}\n{stamp(start)} --> {stamp(end)}\n{shot["title"]}\n{shot.get("subtitle", "")}\n')
+        start=end
+    (out/'concat.txt').write_text(''.join(f"file '{name}'\n" for name in clips))
+    (out/'captions.srt').write_text('\n'.join(captions))
+    run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',out/'concat.txt','-c','copy','-an','-movflags','+faststart',out/'pc_components_clean.mp4'])
+    # Deliver captions as burned-in text and retain clean footage plus editable SRT.
+    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"subtitles=captions.srt:force_style='Fontname=DejaVu Sans,Fontsize=22,Outline=1,Shadow=1,Alignment=7,MarginL=36,MarginV=32'",'-an','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
+    (out/'manifest.json').write_text(json.dumps({'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
+    print(out/'pc_components_devlog.mp4',flush=True)
+
+if __name__ == '__main__':
+    main()

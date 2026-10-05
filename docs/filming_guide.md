@@ -35,3 +35,5 @@
 - Neutral and glam lighting both preserve the intended albedo.
 - Fine geometry survives motion blur and the final delivery resolution.
 
+
+For multi-asset devlogs on this workstation, prefer `tools/render_showcase_reel.py` over the legacy host-Godot single-shot helper. Its JSON shot list makes component framing reproducible and yields both captioned delivery and clean footage; see `specs/reel-capture.md`.

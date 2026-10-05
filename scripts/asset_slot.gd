@@ -39,12 +39,13 @@ func _ready() -> void:
 		mount_scene(asset_scene, "Inspector PackedScene")
 	call_deferred("_apply_presentation_mode")
 
-func mount_scene(scene: PackedScene, source_label: String = "PackedScene") -> bool:
+func mount_scene(scene: PackedScene, source_label: String = "PackedScene", presentation_rotation: Vector3 = Vector3.ZERO, fit_immediately: bool = false) -> bool:
 	var instance: Node3D = scene.instantiate() as Node3D
 	if instance == null:
 		asset_load_failed.emit(source_label, "PackedScene root must inherit Node3D.")
 		return false
-	_mount_instance(instance)
+	instance.basis = Basis.from_euler(presentation_rotation) * instance.basis
+	_mount_instance(instance, fit_immediately)
 	asset_loaded.emit(source_label)
 	return true
 
@@ -83,10 +84,11 @@ func set_mesh_lines_enabled(value: bool) -> void:
 func mesh_lines_enabled() -> bool:
 	return _mesh_lines_enabled
 
-func _mount_instance(instance: Node3D) -> void:
+func _mount_instance(instance: Node3D, fit_immediately: bool = false) -> void:
 	_restore_original_overlays()
 	_original_overlays.clear()
 	if is_instance_valid(_imported_root):
+		remove_child(_imported_root)
 		_imported_root.queue_free()
 	_imported_root = instance
 	_imported_root.name = "ImportedAsset"
@@ -96,7 +98,10 @@ func _mount_instance(instance: Node3D) -> void:
 		placeholder.visible = false
 	call_deferred("_apply_presentation_mode")
 	if auto_fit_to_stage:
-		call_deferred("_fit_imported_asset")
+		if fit_immediately:
+			_fit_imported_asset()
+		else:
+			call_deferred("_fit_imported_asset")
 
 func _apply_presentation_mode() -> void:
 	if not is_instance_valid(_mesh_line_material):

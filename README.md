@@ -166,3 +166,7 @@ tools/live_asset_smoke_test.gd    engine-native generated-GLB load assertion
 tools/blender/                    Blender generator and validator
 recordings/                       intended movie output folder
 ```
+
+## Finite devlog reels
+
+Use `python3 tools/render_showcase_reel.py path/to/plan.json artifacts/my-reel/latest` for a repeatable multi-asset reel. It uses the managed Godot 4.7 hardware runner and headless Gamescope, then produces a captioned 1080p video, clean footage and editable subtitles. See [the shot-list contract](specs/reel-capture.md). The Code Review Simulator adapter owns its PC asset pack and shot list in that project.

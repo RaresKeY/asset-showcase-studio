@@ -152,3 +152,6 @@ func _apply_lighting_preset(index: int) -> void:
 	$Lighting/OverheadLight.light_energy = overhead_energy
 	if is_instance_valid(lighting_label):
 		lighting_label.text = "LIGHTING  %s" % ("NEUTRAL CHECK" if neutral else "CYAN / MAGENTA")
+
+func set_lighting_preset(index: int) -> void:
+	_apply_lighting_preset(clampi(index, 0, 1))

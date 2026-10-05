@@ -97,3 +97,11 @@ func _apply_pose() -> void:
 	rotation.y = deg_to_rad(yaw_degrees)
 	$Pitch.rotation.x = deg_to_rad(pitch_degrees)
 	$Pitch/Camera3D.position.z = distance
+
+func apply_recording_pose(target: Vector3, yaw: float, pitch: float, camera_distance: float) -> void:
+	position = target
+	target_height = target.y
+	yaw_degrees = yaw
+	pitch_degrees = pitch
+	distance = maxf(camera.near * 2.0, camera_distance)
+	_apply_pose()

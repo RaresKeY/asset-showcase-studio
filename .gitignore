@@ -11,3 +11,6 @@ renders/
 *.blend2
 __pycache__/
 *.pyc
+
+/artifacts/
+/assets/showcase/example/
