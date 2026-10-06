@@ -39,7 +39,9 @@ func _process(_delta: float) -> void:
 	if shot.is_empty():
 		return
 	var count := maxi(2, int(shot["frames"]))
-	var progress := clampf(float(frame - 12) / float(count - 1), 0.0, 1.0)
+	var fps := float(count) / float(shot.get("seconds", 1))
+	var moving_count := maxi(2, count - roundi(float(shot.get("hold_end", 0)) * fps))
+	var progress := clampf(float(frame - 12) / float(moving_count - 1), 0.0, 1.0)
 	_pose(progress * progress * (3.0 - 2.0 * progress))
 	frame += 1
 

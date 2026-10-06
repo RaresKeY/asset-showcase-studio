@@ -25,3 +25,5 @@ Neutral illumination uses restrained key/rim energy, local contact AO (0.25 m at
 Each captured shot records an appearance digest of the studio scenes, scripts, materials and project settings. Selective/assembly-only reuse rejects footage with a different digest, preventing lighting changes from silently retaining old frames.
 
 Neutral presentation supplies a restrained procedural reflection sky while retaining the dark stage background. The local room probe is disabled for that preset so its black walls do not make metallic faces disappear. Cyan/magenta presentation retains the room probe. Direct key/fill lights still cast geometric shadows; sky reflections preserve metal shape without glow. See [Godot's reflection-source contract](https://docs.godotengine.org/en/stable/classes/class_environment.html#enum-environment-reflectionsource).
+
+Shot recipes optionally specify `hold_end` in seconds. The orbit reaches its endpoint before that final hold, retaining total planned duration and frame count. The PC plan uses ten-second rear-to-open-side reveals with a two-second final hold.
