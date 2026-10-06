@@ -2,7 +2,7 @@
 
 ## A reliable asset reel
 
-1. Start with `L` in **Neutral Check**. Inspect front, right, rear, and top views
+1. Start with `L` in **Neutral Softbox**. Inspect front, right, rear, and top views
    for broken normals, transparency ordering, missing textures, floating parts,
    and incorrect scale.
 2. Switch back to **Cyan / Magenta** for the hero reel. Keep the turntable at
@@ -37,3 +37,10 @@
 
 
 For multi-asset devlogs on this workstation, prefer `tools/render_showcase_reel.py` over the legacy host-Godot single-shot helper. Its JSON shot list makes component framing reproducible and yields both captioned delivery and clean footage; see `specs/reel-capture.md`.
+
+Use `--quality final` for 4K-to-1080p Godot recording with better encoding;
+the normal `high` preset already improves shadow filtering and AO/reflections.
+Use `./tools/render_blender_showcase.sh --asset assets/showcase/model.glb
+--output artifacts/hero/studio.blend --render-still` for a neutral Cycles hero.
+The Blender preset has its own cameras/animation ranges; inspect its framing
+before rendering a sequence. See `specs/render-quality.md`.

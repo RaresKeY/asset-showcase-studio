@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://scripts/showcase_studio.gd" id="1_studio"]
 [ext_resource type="Script" path="res://scripts/turntable.gd" id="2_turntable"]
@@ -11,19 +11,19 @@
 [ext_resource type="Material" path="res://materials/dark_metal.tres" id="9_dark"]
 [ext_resource type="Material" path="res://materials/cyan_emissive.tres" id="10_cyan"]
 [ext_resource type="Material" path="res://materials/magenta_emissive.tres" id="11_magenta"]
+[ext_resource type="Shader" path="res://shaders/studio_reflections.gdshader" id="12_reflections"]
+[ext_resource type="Script" path="res://scripts/neutral_backdrop.gd" id="13_sweep"]
+[ext_resource type="Material" path="res://materials/neutral_backdrop.tres" id="14_neutral_backdrop"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_neutral"]
-sky_top_color = Color(0.32, 0.36, 0.42, 1)
-sky_horizon_color = Color(0.65, 0.68, 0.72, 1)
-ground_bottom_color = Color(0.12, 0.14, 0.17, 1)
-ground_horizon_color = Color(0.4, 0.43, 0.47, 1)
+[sub_resource type="ShaderMaterial" id="SkyMaterial_neutral"]
+shader = ExtResource("12_reflections")
 
 [sub_resource type="Sky" id="Sky_neutral"]
 sky_material = SubResource("SkyMaterial_neutral")
 
 [sub_resource type="Environment" id="Environment_studio"]
 background_mode = 1
-background_color = Color(0.008, 0.01, 0.017, 1)
+background_color = Color(0.018, 0.024, 0.033, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.6, 0.63, 0.68, 1)
 ambient_light_energy = 0.45
@@ -119,6 +119,11 @@ update_mode = 0
 
 [node name="Cyclorama" type="Node3D" parent="."]
 
+[node name="NeutralSweep" type="MeshInstance3D" parent="Cyclorama"]
+visible = false
+material_override = ExtResource("14_neutral_backdrop")
+script = ExtResource("13_sweep")
+
 [node name="Floor" type="MeshInstance3D" parent="Cyclorama"]
 position = Vector3(0, -0.35, 0)
 mesh = SubResource("Box_floor")
@@ -204,6 +209,39 @@ shadow_enabled = true
 [node name="CeilingRail" type="MeshInstance3D" parent="Lighting"]
 position = Vector3(0, 5.35, -0.6)
 mesh = SubResource("Box_rail")
+
+[node name="NeutralKey" type="AreaLight3D" parent="Lighting"]
+visible = false
+position = Vector3(-3.8, 4.3, 3.0)
+light_color = Color(1, 0.96, 0.90, 1)
+light_energy = 12.0
+area_size = Vector2(3.0, 3.6)
+area_range = 10.0
+light_size = 1.5
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
+
+[node name="NeutralFill" type="AreaLight3D" parent="Lighting"]
+visible = false
+position = Vector3(4.0, 2.9, 2.0)
+light_color = Color(0.88, 0.94, 1, 1)
+light_energy = 6.0
+area_size = Vector2(2.5, 3.0)
+area_range = 10.0
+light_size = 0.3
+
+[node name="NeutralRim" type="AreaLight3D" parent="Lighting"]
+visible = false
+position = Vector3(-1.0, 3.3, -3.0)
+light_color = Color(0.94, 0.97, 1, 1)
+light_energy = 6.0
+area_size = Vector2(1.0, 3.0)
+area_range = 9.0
+light_size = 0.8
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.15
 
 [node name="CyanPractical" type="MeshInstance3D" parent="Lighting"]
 position = Vector3(3.6, 4.95, 0.4)

@@ -7,10 +7,12 @@ extends Node3D
 @export_range(0.0, 32.0, 0.1) var key_energy := 8.0
 @export_range(0.0, 32.0, 0.1) var rim_energy := 7.0
 @export_range(0.0, 16.0, 0.1) var overhead_energy := 2.2
-@export var neutral_key_color := Color("fff7ec")
-@export var neutral_rim_color := Color("dce8ff")
-@export_range(0.0, 32.0, 0.1) var neutral_key_energy := 3.0
-@export_range(0.0, 32.0, 0.1) var neutral_rim_energy := 2.2
+@export var neutral_key_color := Color(1.0, 0.96, 0.90)
+@export var neutral_rim_color := Color(0.94, 0.97, 1.0)
+@export_range(0.0, 32.0, 0.1) var neutral_key_energy := 12.0
+@export_range(0.0, 32.0, 0.1) var neutral_rim_energy := 6.0
+@export_range(0.0, 32.0, 0.1) var neutral_fill_energy := 6.0
+@export var neutral_show_accent := false
 @export_category("Recording")
 @export var start_with_ui_visible := true
 @export var start_in_fly_camera := false
@@ -32,6 +34,8 @@ var _lighting_preset := 0
 
 func _ready() -> void:
 	_apply_lighting_preset(0)
+	for light_name in ["NeutralKey", "NeutralFill", "NeutralRim"]:
+		get_node("Lighting/" + light_name).look_at(Vector3(0.0, 1.3, 0.0))
 	overlay.visible = start_with_ui_visible
 	if "--clean-capture" in OS.get_cmdline_user_args():
 		overlay.visible = false
@@ -148,13 +152,31 @@ func _apply_lighting_preset(index: int) -> void:
 	# Neutral material inspection needs an environment reflection, not a black room.
 	$StudioReflectionProbe.visible = not neutral
 	$WorldEnvironment.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if neutral else Environment.REFLECTION_SOURCE_BG
+	$WorldEnvironment.environment.glow_enabled = not neutral
+	$WorldEnvironment.environment.ambient_light_energy = 0.28 if neutral else 0.45
+	$WorldEnvironment.environment.background_color = Color(0.018, 0.024, 0.033) if neutral else Color(0.008, 0.01, 0.017)
+	$WorldEnvironment.environment.background_mode = Environment.BG_SKY if neutral else Environment.BG_COLOR
+	$Lighting/NeutralKey.light_energy = neutral_key_energy
+	$Lighting/NeutralFill.light_energy = neutral_fill_energy
+	$Lighting/NeutralRim.light_energy = neutral_rim_energy
+	$Lighting/NeutralKey.light_color = neutral_key_color
+	$Lighting/NeutralRim.light_color = neutral_rim_color
+	for light_name in ["KeyLight", "RimLight", "OverheadLight"]:
+		get_node("Lighting/" + light_name).visible = not neutral
+	for light_name in ["NeutralKey", "NeutralFill", "NeutralRim"]:
+		get_node("Lighting/" + light_name).visible = neutral
+	for node_name in ["Floor", "BackWall", "CurveLower", "CurveMiddle", "CurveUpper"]:
+		get_node("Cyclorama/" + node_name).visible = not neutral
+	$Cyclorama/NeutralSweep.visible = neutral
+	$Stage/Turntable/Disc.material_override = preload("res://materials/neutral_stage.tres") if neutral else null
+	$Stage/Turntable/AccentRing.visible = not neutral or neutral_show_accent
 	$Lighting/KeyLight.light_color = neutral_key_color if neutral else key_color
 	$Lighting/KeyLight.light_energy = neutral_key_energy if neutral else key_energy
 	$Lighting/RimLight.light_color = neutral_rim_color if neutral else rim_color
 	$Lighting/RimLight.light_energy = neutral_rim_energy if neutral else rim_energy
 	$Lighting/OverheadLight.light_energy = overhead_energy
 	if is_instance_valid(lighting_label):
-		lighting_label.text = "LIGHTING  %s" % ("NEUTRAL CHECK" if neutral else "CYAN / MAGENTA")
+		lighting_label.text = "LIGHTING  %s" % ("NEUTRAL SOFTBOX" if neutral else "CYAN / MAGENTA")
 
 func set_lighting_preset(index: int) -> void:
 	_apply_lighting_preset(clampi(index, 0, 1))

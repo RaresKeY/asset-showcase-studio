@@ -23,7 +23,7 @@ import bpy
 from mathutils import Vector
 
 
-STUDIO_VERSION = "1.0.0"
+STUDIO_VERSION = "1.1.0"
 TURN_START = 1
 TURN_END = 240
 ORBIT_START = 241
@@ -47,12 +47,16 @@ def parse_args() -> argparse.Namespace:
         "--engine",
         choices=("auto", "eevee", "cycles"),
         default="auto",
-        help="Render engine; auto prefers Eevee for portable previews",
+        help="Render engine; auto uses Eevee for preview and Cycles for final",
     )
     parser.add_argument("--resolution-x", type=int, default=1920)
     parser.add_argument("--resolution-y", type=int, default=1080)
     parser.add_argument("--resolution-percent", type=int, default=100)
     parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--look", choices=("glam", "neutral"), default="glam")
+    parser.add_argument("--quality", choices=("preview", "final"), default="preview")
+    parser.add_argument("--device", choices=("auto", "optix", "cuda", "cpu"), default="auto")
+    parser.add_argument("--samples", type=int, help="Override Cycles sample cap")
     parser.add_argument("--target-height", type=float, default=2.4)
     parser.add_argument(
         "--keep-imported-lights-cameras",
@@ -71,7 +75,10 @@ def parse_args() -> argparse.Namespace:
         help="Render an animation after building (can take a long time)",
     )
     parser.add_argument("--no-save", action="store_true", help="Build without saving the .blend")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.samples is not None and args.samples < 1:
+        parser.error("--samples must be positive")
+    return args
 
 
 def set_if_present(owner: object, attr: str, value: object) -> bool:
@@ -223,10 +230,12 @@ def action_fcurves(action: bpy.types.Action) -> list[object]:
 
 def build_cyclorama(collection: bpy.types.Collection, material: bpy.types.Material) -> bpy.types.Object:
     """Build a wide floor-to-wall cyclorama with a true quarter-round sweep."""
-    half_width = 9.0
+    # Keep the edges outside all three camera ranges, including the wide hero.
+    half_width = 24.0
     profile: list[tuple[float, float]] = [(-10.0, 0.0), (3.0, 0.0)]
-    for step in range(1, 13):
-        theta = (math.pi * 0.5) * step / 12.0
+    sweep_segments = 48
+    for step in range(1, sweep_segments + 1):
+        theta = (math.pi * 0.5) * step / sweep_segments
         profile.append((3.0 + 2.0 * math.sin(theta), 2.0 - 2.0 * math.cos(theta)))
     profile.append((5.0, 8.0))
 
@@ -242,6 +251,8 @@ def build_cyclorama(collection: bpy.types.Collection, material: bpy.types.Materi
     mesh = bpy.data.meshes.new("Cyclorama_Mesh")
     mesh.from_pydata(vertices, [], faces)
     mesh.update()
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
     obj = bpy.data.objects.new("SET_Cyclorama", mesh)
     collection.objects.link(obj)
     obj.data.materials.append(material)
@@ -295,6 +306,11 @@ def build_set(
     bevel = turntable.modifiers.new("Turntable edge", "BEVEL")
     bevel.width = 0.05
     bevel.segments = 3
+
+    # Smooth cylinder walls while keeping the horizontal product surface flat.
+    for name in ("SET_PedestalBase", "SET_PedestalInset", "RIG_Turntable"):
+        for polygon in bpy.data.objects[name].data.polygons:
+            polygon.use_smooth = abs(polygon.normal.z) < 0.5
 
     ring = add_mesh_primitive(
         bpy.ops.mesh.primitive_torus_add,
@@ -373,6 +389,7 @@ def build_lighting(
     collection: bpy.types.Collection,
     target: bpy.types.Object,
     backdrop_target: bpy.types.Object,
+    look: str = "glam",
 ) -> None:
     # The signature split: cool cyan key from camera-left, hot magenta rim right/rear.
     add_area_light("LIGHT_Key_Cyan", collection, (-5.8, -4.6, 5.6), (0.02, 0.78, 1.0), 1050, 4.0, target)
@@ -387,6 +404,15 @@ def build_lighting(
         3.0,
         backdrop_target,
     )
+    if look == "neutral":
+        for name, color, energy in (
+            ("LIGHT_Key_Cyan", (1.0, 0.95, 0.88), 1400),
+            ("LIGHT_Rim_Magenta", (0.9, 0.95, 1.0), 1050),
+            ("LIGHT_Fill_Soft", (0.92, 0.96, 1.0), 450),
+            ("LIGHT_Backdrop_Wash", (0.75, 0.8, 0.9), 120),
+        ):
+            bpy.data.objects[name].data.color = color
+            bpy.data.objects[name].data.energy = energy
 
 
 def imported_objects_since(before: set[str]) -> list[bpy.types.Object]:
@@ -633,7 +659,7 @@ def build_cameras(collection: bpy.types.Collection, target: bpy.types.Object) ->
     return {"hero": hero, "orbit": orbit, "fly": fly, "orbit_rig": orbit_rig}
 
 
-def set_engine(scene: bpy.types.Scene, requested: str) -> str:
+def set_engine(scene: bpy.types.Scene, requested: str, args: argparse.Namespace) -> str:
     candidates = {
         "eevee": ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"),
         "cycles": ("CYCLES",),
@@ -649,9 +675,13 @@ def set_engine(scene: bpy.types.Scene, requested: str) -> str:
         raise RuntimeError(f"None of the requested render engines are available: {candidates}")
 
     if scene.render.engine == "CYCLES":
-        scene.cycles.samples = 128
+        scene.cycles.samples = args.samples if args.samples is not None else (512 if args.quality == "final" else 128)
         scene.cycles.use_denoising = True
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.01 if args.quality == "final" else 0.05
+        scene.cycles.adaptive_min_samples = 32
         scene.cycles.preview_samples = 32
+        configure_cycles_device(scene, args.device)
     else:
         eevee = getattr(scene, "eevee", None)
         if eevee is not None:
@@ -664,6 +694,31 @@ def set_engine(scene: bpy.types.Scene, requested: str) -> str:
     return scene.render.engine
 
 
+def configure_cycles_device(scene: bpy.types.Scene, requested: str) -> None:
+    if requested == "cpu":
+        scene.cycles.device = "CPU"
+        scene["cycles_device"] = "CPU (explicit)"
+        print("[showcase] CYCLES_DEVICE CPU (explicit)")
+        return
+    preferences = bpy.context.preferences.addons["cycles"].preferences
+    for backend in (("OPTIX", "CUDA") if requested == "auto" else (requested.upper(),)):
+        try:
+            preferences.compute_device_type = backend
+            preferences.get_devices()
+        except (TypeError, ValueError):
+            continue
+        devices = [device for device in preferences.devices if device.type == backend]
+        if not devices:
+            continue
+        for device in preferences.devices:
+            device.use = device.type == backend
+        scene.cycles.device = "GPU"
+        scene["cycles_device"] = backend + ": " + ", ".join(device.name for device in devices)
+        print("[showcase] CYCLES_DEVICE " + scene["cycles_device"])
+        return
+    raise RuntimeError("No requested Cycles GPU is available. Use a GPU-capable Blender runtime, or deliberately request --device cpu.")
+
+
 def configure_world(scene: bpy.types.Scene) -> None:
     world = bpy.data.worlds.new("WORLD_Showcase")
     world.use_nodes = True
@@ -673,7 +728,7 @@ def configure_world(scene: bpy.types.Scene) -> None:
     scene.world = world
 
 
-def configure_compositor(scene: bpy.types.Scene) -> None:
+def configure_compositor(scene: bpy.types.Scene, look: str = "glam") -> None:
     scene.use_nodes = True
     tree = scene.node_tree
     tree.nodes.clear()
@@ -685,6 +740,7 @@ def configure_compositor(scene: bpy.types.Scene) -> None:
     glare.quality = "HIGH"
     glare.threshold = 1.15
     glare.size = 7
+    glare.mute = look == "neutral"
     composite = tree.nodes.new("CompositorNodeComposite")
     viewer = tree.nodes.new("CompositorNodeViewer")
     render_layers.location = (-320, 0)
@@ -721,12 +777,16 @@ def configure_render(scene: bpy.types.Scene, args: argparse.Namespace) -> None:
     render.image_settings.file_format = "PNG"
     render.image_settings.color_mode = "RGB"
     render.image_settings.color_depth = "8"
+    if args.quality == "final":
+        render.image_settings.color_depth = "16"
     render.film_transparent = False
     render.use_file_extension = True
     render.fps = max(1, args.fps)
     render.filepath = "//renders/master/frame_"
     set_if_present(render, "use_motion_blur", True)
     set_if_present(render, "motion_blur_shutter", 0.35)
+    if args.look == "neutral":
+        set_if_present(render, "use_motion_blur", False)
     scene.frame_start = TURN_START
     scene.frame_end = FLY_END
     scene.render.image_settings.color_mode = "RGB"
@@ -801,6 +861,8 @@ def build(args: argparse.Namespace) -> bpy.types.Scene:
     scene.name = "Showcase_Master"
     scene["studio_generator_version"] = STUDIO_VERSION
     scene["usage"] = "Reusable asset turntable, orbit, and camera fly-through studio"
+    scene["studio_look"] = args.look
+    scene["studio_quality"] = args.quality
 
     root = make_collection("SHOWCASE_STUDIO")
     set_collection = make_collection("SET", root)
@@ -810,8 +872,22 @@ def build(args: argparse.Namespace) -> bpy.types.Scene:
     asset_collection = make_collection("DROP_ASSET_HERE", root)
 
     mats = build_materials()
+    if args.look == "neutral":
+        for key, color, roughness in (
+            ("cyclorama", (0.075, 0.085, 0.105, 1), 0.8),
+            ("brushed", (0.14, 0.155, 0.175, 1), 0.8),
+        ):
+            shader = mats[key].node_tree.nodes.get("Principled BSDF")
+            shader.inputs["Base Color"].default_value = color
+            shader.inputs["Roughness"].default_value = roughness
+            shader.inputs["Metallic"].default_value = 0.0
     turntable, target, backdrop_target = build_set(set_collection, practical_collection, mats)
-    build_lighting(light_collection, target, backdrop_target)
+    build_lighting(light_collection, target, backdrop_target, args.look)
+    if args.look == "neutral":
+        for obj in practical_collection.objects:
+            obj.hide_render = True
+        for name in ("SET_Monolith_L", "SET_Monolith_R"):
+            bpy.data.objects[name].hide_render = True
 
     if args.asset:
         try:
@@ -829,13 +905,16 @@ def build(args: argparse.Namespace) -> bpy.types.Scene:
 
     animate_turntable(turntable)
     cameras = build_cameras(camera_collection, target)
+    if args.look == "neutral":
+        for camera in (cameras["hero"], cameras["orbit"], cameras["fly"]):
+            camera.data.dof.use_dof = False
     scene.camera = cameras["hero"]
     add_timeline_markers(scene, cameras)
     configure_world(scene)
-    configure_compositor(scene)
+    configure_compositor(scene, args.look)
     configure_color(scene)
     configure_render(scene, args)
-    engine = set_engine(scene, args.engine)
+    engine = set_engine(scene, "cycles" if args.quality == "final" and args.engine == "auto" else args.engine, args)
     scene["configured_render_engine"] = engine
     scene.frame_set(40)
 

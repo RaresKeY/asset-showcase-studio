@@ -41,6 +41,10 @@ Useful options:
 --target-height 2.4
 --resolution-x 1920 --resolution-y 1080 --resolution-percent 100
 --fps 30
+--look glam|neutral
+--quality preview|final
+--device auto|optix|cuda|cpu
+--samples 512
 --keep-imported-lights-cameras
 --no-separate-fly-scene
 --render-still
@@ -49,6 +53,19 @@ Useful options:
 ```
 
 `--render-shot` renders a PNG sequence under the `.blend` file's `renders/` directory. Image sequences are deliberate: they survive interrupted renders and can be encoded later without losing the entire take.
+
+For workstation final renders, run `./tools/render_blender_showcase.sh`
+from the project root. It uses the managed
+shared Blender LTS runtime and defaults to neutral/final. Final quality chooses
+Cycles when engine is auto, caps adaptive sampling at 512 with threshold 0.01,
+denoises and writes 16-bit PNGs. The neutral look uses white area softboxes,
+matte staging and no bloom/DOF/motion blur. Glam remains the direct generator's
+default look; preview remains its default quality.
+
+Cycles selects OptiX then CUDA in auto mode and reports the actual device.
+A requested unavailable GPU fails; CPU is available only through explicit
+`--device cpu`. Scene device selection alone does not establish that a render
+completed. `--samples N` overrides the cap for a finite inspection render.
 
 ## Generate in Blender's GUI
 

@@ -27,12 +27,19 @@ VARIANT_ARRAY_INFERENCE = re.compile(
 )
 
 
+def source_files(suffix: str | None = None):
+    """Inspect source, excluding engine caches and ignored capture artifacts."""
+    for path in ROOT.rglob("*" if suffix is None else "*" + suffix):
+        if path.is_file() and not {".git", ".godot", "artifacts", "__pycache__"}.intersection(path.relative_to(ROOT).parts):
+            yield path
+
+
 def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
 def validate_python(errors: list[str]) -> None:
-    for path in sorted(ROOT.rglob("*.py")):
+    for path in sorted(source_files(".py")):
         try:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         except (OSError, SyntaxError) as error:
@@ -40,7 +47,7 @@ def validate_python(errors: list[str]) -> None:
 
 
 def validate_shell(errors: list[str]) -> None:
-    for path in sorted(ROOT.rglob("*.sh")):
+    for path in sorted(source_files(".sh")):
         result = subprocess.run(
             ["bash", "-n", str(path)], capture_output=True, text=True, check=False
         )
@@ -50,7 +57,7 @@ def validate_shell(errors: list[str]) -> None:
 
 def validate_resource_paths(errors: list[str]) -> None:
     source_suffixes = {".gd", ".gdshader", ".tscn", ".tres", ".godot"}
-    for path in sorted(ROOT.rglob("*")):
+    for path in sorted(source_files()):
         if not path.is_file() or path.suffix not in source_suffixes:
             continue
         text = path.read_text(encoding="utf-8")
@@ -65,7 +72,7 @@ def validate_resource_paths(errors: list[str]) -> None:
 
 
 def validate_godot_sources(errors: list[str]) -> None:
-    for path in sorted(ROOT.rglob("*.gd")):
+    for path in sorted(source_files(".gd")):
         text = path.read_text(encoding="utf-8")
         for match in COMMA_FILE_FILTER.finditer(text):
             line_number = text.count("\n", 0, match.start()) + 1
@@ -130,7 +137,7 @@ def validate_godot_shape(errors: list[str]) -> None:
             fail(errors, f"project.godot is missing input action: {action}")
 
     classes: dict[str, Path] = {}
-    for path in sorted(ROOT.rglob("*.gd")):
+    for path in sorted(source_files(".gd")):
         text = path.read_text(encoding="utf-8")
         match = CLASS_NAME.search(text)
         if not match:
@@ -192,8 +199,10 @@ def validate_clean_package(errors: list[str]) -> None:
         for path in ROOT.rglob("*")
         if path.name == "__pycache__" or path.suffix == ".pyc"
     ]
-    if junk:
-        fail(errors, "Generated cache files are present: " + ", ".join(map(str, junk)))
+    unignored_junk = [path for path in junk if not {".git", ".godot", "artifacts"}.intersection(path.parts)
+                      and subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=ROOT, capture_output=True).returncode != 0]
+    if unignored_junk:
+        fail(errors, "Unignored generated cache files are present: " + ", ".join(map(str, unignored_junk)))
     for required in (
         ROOT / "README.md",
         ROOT / "shaders/mesh_lines.gdshader",

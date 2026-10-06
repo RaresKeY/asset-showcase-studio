@@ -111,11 +111,12 @@ def main() -> None:
             else:
                 cyan_color = tuple(cyan.data.color)
                 magenta_color = tuple(magenta.data.color)
-                if color_distance(cyan_color, magenta_color) < 0.5:
+                neutral = scene.get("studio_look") == "neutral"
+                if not neutral and color_distance(cyan_color, magenta_color) < 0.5:
                     errors.append("cyan and magenta studio lights are not distinctly colored")
-                if not (cyan_color[1] > cyan_color[0] and cyan_color[2] > cyan_color[0]):
+                if not neutral and not (cyan_color[1] > cyan_color[0] and cyan_color[2] > cyan_color[0]):
                     errors.append("LIGHT_Key_Cyan does not have a cyan-dominant color")
-                if not (magenta_color[0] > magenta_color[1] and magenta_color[2] > magenta_color[1]):
+                if not neutral and not (magenta_color[0] > magenta_color[1] and magenta_color[2] > magenta_color[1]):
                     errors.append("LIGHT_Rim_Magenta does not have a magenta-dominant color")
                 if cyan.data.energy <= 0 or magenta.data.energy <= 0:
                     errors.append("colored studio lights must have positive energy")

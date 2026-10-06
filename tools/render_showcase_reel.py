@@ -42,11 +42,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('plan', type=Path)
     parser.add_argument('output', type=Path, help='Output folder inside this project')
+    parser.add_argument('--quality', choices=['preview','high','final'], help='Override plan quality: final renders at 4K and downsamples to 1080p')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--only', type=int, action='append', help='Regenerate only these one-based shot numbers; reuse matching captured shots')
     selection.add_argument('--assemble-only', action='store_true', help='Rebuild captions/delivery from unchanged captured footage')
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
+    quality = args.quality or plan.get('quality', 'high')
+    if quality not in ('preview','high','final'):
+        parser.error('Plan quality must be preview, high or final')
+    capture_size = '3840x2160' if quality == 'final' else '1920x1080'
+    encode_preset, crf = ('slow', '16') if quality == 'final' else ('medium', '18')
     out = args.output.resolve()
     relative = out.relative_to(ROOT)
     out.mkdir(parents=True, exist_ok=True)
@@ -55,7 +61,7 @@ def main():
     previous_path = out/'manifest.json'
     previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
     # Capture appearance changes must invalidate reused footage, even when the GLB is unchanged.
-    appearance_files = sorted([*(ROOT/'scenes').glob('*.tscn'), *(ROOT/'scripts').glob('*.gd'), *(ROOT/'materials').glob('*.tres'), ROOT/'project.godot'])
+    appearance_files = sorted([*(ROOT/'scenes').glob('*.tscn'), *(ROOT/'scripts').glob('*.gd'), *(ROOT/'materials').glob('*.tres'), *(ROOT/'shaders').glob('*.gdshader'), ROOT/'project.godot', Path(__file__)])
     appearance_hash = hashlib.sha256(b''.join(str(path.relative_to(ROOT)).encode() + b'\0' + path.read_bytes() for path in appearance_files)).hexdigest()
     selected = set() if args.assemble_only else set(args.only or range(1,len(plan.get('shots',[]))+1))
     if not selected.issubset(set(range(1,len(plan.get('shots',[]))+1))):
@@ -74,6 +80,8 @@ def main():
         if frames < 2:
             raise ValueError('Each shot needs at least two frames')
         shot['frames'] = frames
+        shot['quality'] = quality
+        shot['capture_resolution'] = capture_size
         name = f'{index+1:02d}'
         path = out/f'{name}.json'
         if index+1 in selected:
@@ -82,11 +90,11 @@ def main():
         if index+1 in selected:
             print(f'Rendering {name}: {shot["title"]}', flush=True)
             with (out/f'{name}.log').open('w') as log:
-                run([ROOT/'tools/run_offscreen_capture.sh','--purpose','showcase-reel','--resolution','1920x1080','--','godot','--verbose','--path','/workspace','--audio-driver','Dummy','--write-movie',f'/workspace/{relative}/{name}.avi','--fixed-fps',fps,'--resolution','1920x1080','--quit-after',frames+12,'--disable-vsync','res://scenes/reel_shot.tscn','--',f'--shot=res://{relative}/{name}.json'],stdout=log,stderr=subprocess.STDOUT)
+                run([ROOT/'tools/run_offscreen_capture.sh','--purpose','showcase-reel','--resolution',capture_size,'--','godot','--verbose','--path','/workspace','--audio-driver','Dummy','--write-movie',f'/workspace/{relative}/{name}.avi','--fixed-fps',fps,'--resolution',capture_size,'--quit-after',frames+12,'--disable-vsync','res://scenes/reel_shot.tscn','--',f'--shot=res://{relative}/{name}.json'],stdout=log,stderr=subprocess.STDOUT)
             logtext = (out/f'{name}.log').read_text()
             if 'SCRIPT ERROR:' in logtext or 'ERROR:' in logtext or 'Forward+ - Using Device' not in logtext:
                 raise RuntimeError(f'Inspect {name}.log: missing hardware renderer or script error')
-            run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS','-c:v','libx264','-preset','fast','-threads','4','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',clip])
+            run(['ffmpeg','-v','error','-y','-i',avi,'-an','-vf',f'trim=start_frame=12:end_frame={frames+12},setpts=PTS-STARTPTS,scale=1920:1080:flags=lanczos,setsar=1','-c:v','libx264','-preset',encode_preset,'-threads','4','-crf',crf,'-pix_fmt','yuv420p','-movflags','+faststart',clip])
             avi.unlink()
         else:
             captured = previous.get('shots', [])
@@ -122,9 +130,9 @@ def main():
     (out/'captions.ass').write_text('[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,DejaVu Sans,42,&H00FFFFFF,&H00FFFFFF,&H00202020,&H80000000,-1,0,0,0,100,100,0,0,1,1,1,7,48,48,48,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'+''.join(ass_events))
     run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',out/'concat.txt','-c','copy','-an','-movflags','+faststart',out/'pc_components_clean.mp4'])
     # Deliver captions as burned-in text and retain clean footage plus editable SRT.
-    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset','fast','-threads','4','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
+    run(['ffmpeg','-v','error','-y','-i',out/'pc_components_clean.mp4','-vf',"ass=captions.ass",'-an','-c:v','libx264','-preset',encode_preset,'-threads','4','-crf',crf,'-pix_fmt','yuv420p','-movflags','+faststart',out/'pc_components_devlog.mp4'],cwd=out)
     delivery = make_review_gallery(out, plan)
-    (out/'manifest.json').write_text(json.dumps({'delivery':delivery,'fps':fps,'resolution':[1920,1080],'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
+    (out/'manifest.json').write_text(json.dumps({'delivery':delivery,'fps':fps,'resolution':[1920,1080],'quality':quality,'capture_resolution':capture_size,'seconds':start,'audio':'silent','showcase_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'appearance':'Baked PBR interchange; not exact game shader proof','shots':provenance},indent=2)+'\n')
     for candidate in out.iterdir():
         if candidate.stem.isdigit() and int(candidate.stem) > len(plan['shots']) and candidate.suffix in {'.mp4','.avi','.json','.log','.png'}:
             candidate.unlink()

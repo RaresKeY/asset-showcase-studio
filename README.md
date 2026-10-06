@@ -8,7 +8,7 @@ for higher-end Eevee or Cycles renders.
 
 - dark cyclorama room, layered turntable, emissive practicals, contact-friendly
   asset placement, and cyan/magenta key-rim lighting;
-- one-key neutral-white material inspection mode;
+- one-key neutral softbox inspection with shaped reflections and a matte stage;
 - toggleable textured-smooth and textured mesh-line presentation modes;
 - automatic GLB/GLTF/OBJ/scene centering, grounding, and height/diameter fit;
 - seven repeatable hero, inspection, detail, rear, top, and wide shots;
@@ -21,11 +21,15 @@ for higher-end Eevee or Cycles renders.
 The Godot studio uses Forward+ by default for glow, screen-space reflections,
 SSAO, TAA, and a room reflection probe. Mobile uses Godot's Mobile renderer.
 
+
+See [the render comparison](docs/render-quality/README.md) for matched before/after
+images, a Cycles hero, verified presets and possible further improvements.
+
 ![Top-down studio layout](docs/studio_layout.svg)
 
 ## Godot quick start
 
-1. Open this folder in Godot 4.4 or newer. Godot 4.7 is the preferred target.
+1. Open this folder in Godot 4.7 or newer; neutral lighting uses AreaLight3D.
 2. Run the main scene.
 3. Copy a model under `assets/showcase/<asset-name>/`.
 4. In `scenes/showcase_studio.tscn`, select
@@ -170,3 +174,21 @@ recordings/                       intended movie output folder
 ## Finite devlog reels
 
 Use `python3 tools/render_showcase_reel.py path/to/plan.json artifacts/my-reel/latest` for a repeatable multi-asset reel. It uses the managed Godot 4.7 hardware runner and headless Gamescope, then produces a captioned 1080p video, clean footage and editable subtitles. See [the shot-list contract](specs/reel-capture.md). The Code Review Simulator adapter owns its PC asset pack and shot list in that project.
+
+The default `high` capture preset uses full-resolution AO/reflections and improved
+soft shadow filtering. `--quality final` renders at 3840×2160, downsamples to
+1080p with Lanczos and uses slower CRF 16 encoding. `--quality preview` keeps the
+normal project quality settings. Plans can also specify `"quality": "final"`.
+
+For individual hero renders, reuse the managed Blender LTS runtime:
+
+```bash
+./tools/render_blender_showcase.sh \
+  --asset assets/showcase/example/model.glb \
+  --output artifacts/blender/latest/studio.blend --render-still
+```
+
+This defaults to neutral Cycles lighting, automatic OptiX/CUDA selection,
+adaptive sampling up to 512 samples, denoising and 16-bit PNGs. The shared
+`localhost/asset-pipeline:local` image must already be prepared. See
+[render quality](specs/render-quality.md) for presets, still captures and boundaries.

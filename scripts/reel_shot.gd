@@ -6,6 +6,7 @@ var bounds := AABB()
 @onready var studio: ShowcaseStudio = $ShowcaseStudio
 
 func _ready() -> void:
+	studio.asset_slot.asset_fitted.connect(func(value: AABB) -> void: bounds = studio.asset_slot.global_transform * value)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--shot="):
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(argument.trim_prefix("--shot=")))
@@ -13,27 +14,35 @@ func _ready() -> void:
 				shot = parsed
 	if shot.is_empty():
 		return
+	configure_capture(str(shot.get("quality", "high")))
+	if not load_shot(shot):
+		get_tree().quit(1)
+
+func configure_capture(quality: String) -> void:
 	studio.turntable.paused = true
 	studio.orbit_camera.enabled = false
 	studio.set_lighting_preset(1)
 	studio.overlay.visible = false
+	ShowcaseCaptureQuality.apply(get_viewport(), quality)
 	var environment: Environment = studio.get_node("WorldEnvironment").environment
-	environment.ambient_light_energy = 0.45
-	environment.glow_enabled = false
-	studio.get_node("Lighting/OverheadLight").light_energy = 0.8
-	var slot: ShowcaseAssetSlot = studio.get_node("Stage/Turntable/AssetSlot")
-	slot.asset_fitted.connect(func(value: AABB) -> void: bounds = slot.global_transform * value)
+	environment.ssil_enabled = quality != "preview"
+	environment.ssil_radius = 0.3
+	environment.ssil_intensity = 0.35
+
+func load_shot(config: Dictionary) -> bool:
+	shot = config
+	frame = 0
+	var slot: ShowcaseAssetSlot = studio.asset_slot
 	var scene: PackedScene = load(str(shot["asset"])) as PackedScene
 	if scene == null:
 		push_error("Reel asset cannot be loaded")
-		get_tree().quit(1)
-		return
+		return false
 	var angles: Array = shot.get("rotation", [0, 0, 0])
 	if not slot.mount_scene(scene, str(shot["asset"]), Vector3(deg_to_rad(float(angles[0])), deg_to_rad(float(angles[1])), deg_to_rad(float(angles[2]))), true):
 		push_error("Reel asset root must be Node3D")
-		get_tree().quit(1)
-		return
+		return false
 	_pose(0.0)
+	return true
 
 func _process(_delta: float) -> void:
 	if shot.is_empty():
