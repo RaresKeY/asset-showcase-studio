@@ -58,4 +58,12 @@ if ! grep -Fq 'SHOWCASE_SMOKE_TEST_OK' "$LOG_DIR/smoke.log"; then
   exit 1
 fi
 
+asset_exit=0
+"$GODOT" --headless --path "$ROOT" --audio-driver Dummy --quit-after 60 -- \
+  --clean-capture --asset=res://materials/stage.tres >"$LOG_DIR/invalid-capture-asset.log" 2>&1 || asset_exit=$?
+if [[ "$asset_exit" -ne 2 ]] || ! grep -Fq 'Unsupported showcase asset resource:' "$LOG_DIR/invalid-capture-asset.log"; then
+  echo "Capture did not reject an unsupported asset as expected. See $LOG_DIR/invalid-capture-asset.log." >&2
+  exit 1
+fi
+
 echo "SHOWCASE_GODOT_VALIDATION_OK"

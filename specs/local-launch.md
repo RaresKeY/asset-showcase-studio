@@ -16,8 +16,9 @@ and user arguments such as `-- --asset=res://assets/showcase/model.glb`.
 frames from the turntable or fly-through scene. It accepts a project asset path
 or uses the placeholder and retains the AVI master. If FFmpeg is available, it
 also writes an H.264 MP4. Relative movie paths resolve from the project root.
+An explicitly requested model must load before a recording can be delivered.
 
 Run `python3 tools/validate_project.py`, `python3 tools/test_static_guards.py`
 and `./tools/validate_godot.sh` from a source-only checkout. The native wrapper
 imports twice and verifies scene loading, turntable motion, mesh-line overlays,
-and visible-mesh fitting.
+visible-mesh fitting and rejection of an unsupported capture asset.

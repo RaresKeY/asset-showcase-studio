@@ -32,7 +32,8 @@ func _ready() -> void:
 	_mesh_line_material = _create_mesh_line_material()
 	var command_line_path := _get_command_line_asset()
 	if not command_line_path.is_empty():
-		load_asset(command_line_path)
+		if not load_asset(command_line_path) and "--clean-capture" in OS.get_cmdline_user_args():
+			get_tree().quit(2)
 	elif not external_asset_path.is_empty():
 		load_asset(external_asset_path)
 	elif asset_scene != null:

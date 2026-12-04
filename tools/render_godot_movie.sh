@@ -43,7 +43,15 @@ fi
 BASE="${OUTPUT%.*}"
 AVI="${BASE}.avi"
 MP4="${BASE}.mp4"
-mkdir -p "$(dirname "$AVI")"
+OUTPUT_DIR="$(dirname "$AVI")"
+mkdir -p "$OUTPUT_DIR"
+pending="$(mktemp -d "$OUTPUT_DIR/.showcase-movie.XXXXXX")"
+cleanup() {
+  unlink "$pending/capture.avi" 2>/dev/null || true
+  unlink "$pending/delivery.mp4" 2>/dev/null || true
+  rmdir "$pending" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 USER_ARGS=(--clean-capture)
 if [[ -n "$ASSET_PATH" ]]; then
@@ -52,7 +60,7 @@ fi
 
 echo "Recording $MODE: ${DURATION}s, ${FPS} fps, $RESOLUTION"
 "$ROOT/play.sh" \
-  --write-movie "$AVI" \
+  --write-movie "$pending/capture.avi" \
   --fixed-fps "$FPS" \
   --resolution "$RESOLUTION" \
   --quit-after "$FRAMES" \
@@ -60,19 +68,21 @@ echo "Recording $MODE: ${DURATION}s, ${FPS} fps, $RESOLUTION"
   "$SCENE" \
   -- "${USER_ARGS[@]}"
 
-if [[ ! -s "$AVI" ]]; then
+if [[ ! -s "$pending/capture.avi" ]]; then
   echo "Godot exited without producing $AVI" >&2
   exit 1
 fi
+mv -- "$pending/capture.avi" "$AVI"
 
 if command -v ffmpeg >/dev/null; then
   ffmpeg -y -i "$AVI" \
     -map 0:v:0 -map '0:a?' \
     -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p \
     -c:a aac -b:a 192k -movflags +faststart \
-    "$MP4"
+    "$pending/delivery.mp4"
+  mv -- "$pending/delivery.mp4" "$MP4"
   echo "Delivery video: $MP4"
-  echo "Lossless master: $AVI"
+  echo "AVI master: $AVI"
 else
-  echo "FFmpeg was not found; lossless movie saved to $AVI"
+  echo "FFmpeg was not found. AVI movie saved to $AVI"
 fi

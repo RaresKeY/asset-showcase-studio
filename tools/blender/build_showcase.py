@@ -822,6 +822,7 @@ def add_timeline_markers(scene: bpy.types.Scene, cameras: dict[str, bpy.types.Ob
 def make_fly_scene(master: bpy.types.Scene, camera: bpy.types.Object) -> bpy.types.Scene:
     fly = master.copy()
     fly.name = "Showcase_Flythrough"
+    fly.use_fake_user = True
     fly.camera = camera
     fly.frame_start = FLY_START
     fly.frame_end = FLY_END
