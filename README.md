@@ -22,16 +22,16 @@ The Godot studio uses Forward+ by default for glow, screen-space reflections,
 SSAO, TAA, and a room reflection probe. Mobile uses Godot's Mobile renderer.
 
 
-See [the render comparison](docs/render-quality/README.md) for matched before/after
-images, a Cycles hero, verified presets and possible further improvements.
+See the [lighting and render guide](docs/render-quality/README.md) for the two
+studio looks and the optional Blender hero render.
 
 ![Top-down studio layout](docs/studio_layout.svg)
 
 ## Godot quick start
 
-1. Open this folder in Godot 4.7 or newer; neutral lighting uses AreaLight3D.
-2. Run the main scene.
-3. Copy a model under `assets/showcase/<asset-name>/`.
+1. Open `project.godot` in Godot 4.7 or a newer 4.x release.
+2. Run the project to see the included placeholder on the turntable.
+3. To show your own model, copy it under `assets/showcase/<asset-name>/`.
 4. In `scenes/showcase_studio.tscn`, select
    `Stage/Turntable/AssetSlot` and set either **Asset Scene** or
    **External Asset Path**.
@@ -40,10 +40,12 @@ The asset remains under a wrapper node. The loader merges visible
 `MeshInstance3D` bounds, scales to both the stage height and diameter limits,
 centers X/Z, and leaves an 8 mm turntable clearance for stable contact shadows.
 
-For a one-off asset without editing the scene:
+From a Bash shell, `./play.sh` imports the project and starts the studio with
+your installed Godot. To show a model without editing the scene, pass its
+project-relative resource path after `--`.
 
 ```bash
-godot --path . -- --asset=res://assets/showcase/server_rack/server_rack.glb
+./play.sh -- --asset=res://assets/showcase/server_rack/server_rack.glb
 ```
 
 GLB is the recommended interchange format. Export in meters, apply transforms,
@@ -97,8 +99,9 @@ an exact frame count, keeps an AVI master, and uses FFmpeg to make an H.264 MP4.
 ```
 
 Set `GODOT_BIN=/absolute/path/to/godot` if the binary is not named `godot` or
-`godot4`. At the default 18 degrees/second, a complete turntable revolution is
-20 seconds. For repeatable footage, record from a freshly launched scene.
+`godot4`. FFmpeg is optional for MP4 encoding. Omit the model path to record the
+included placeholder. At 18 degrees per second, a complete turntable revolution
+takes 20 seconds.
 
 ## Blender workflow
 
@@ -165,30 +168,6 @@ materials/                        self-contained studio materials
 shaders/mesh_lines.gdshader       scale-compensated textured wire overlay
 tools/render_godot_movie.sh       fixed-frame Godot capture
 tools/validate_godot.sh           two imports plus native smoke test
-tools/live_test_asset_cleanup.py  PLY/BIN sync, API gates, and managed live test
-tools/live_asset_smoke_test.gd    engine-native generated-GLB load assertion
 tools/blender/                    Blender generator and validator
 recordings/                       intended movie output folder
 ```
-
-## Finite devlog reels
-
-Use `python3 tools/render_showcase_reel.py path/to/plan.json artifacts/my-reel/latest` for a repeatable multi-asset reel. It uses the managed Godot 4.7 hardware runner and headless Gamescope, then produces a captioned 1080p video, clean footage and editable subtitles. See [the shot-list contract](specs/reel-capture.md). The Code Review Simulator adapter owns its PC asset pack and shot list in that project.
-
-The default `high` capture preset uses full-resolution AO/reflections and improved
-soft shadow filtering. `--quality final` renders at 3840×2160, downsamples to
-1080p with Lanczos and uses slower CRF 16 encoding. `--quality preview` keeps the
-normal project quality settings. Plans can also specify `"quality": "final"`.
-
-For individual hero renders, reuse the managed Blender LTS runtime:
-
-```bash
-./tools/render_blender_showcase.sh \
-  --asset assets/showcase/example/model.glb \
-  --output artifacts/blender/latest/studio.blend --render-still
-```
-
-This defaults to neutral Cycles lighting, automatic OptiX/CUDA selection,
-adaptive sampling up to 512 samples, denoising and 16-bit PNGs. The shared
-`localhost/asset-pipeline:local` image must already be prepared. See
-[render quality](specs/render-quality.md) for presets, still captures and boundaries.

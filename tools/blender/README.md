@@ -54,13 +54,11 @@ Useful options:
 
 `--render-shot` renders a PNG sequence under the `.blend` file's `renders/` directory. Image sequences are deliberate: they survive interrupted renders and can be encoded later without losing the entire take.
 
-For workstation final renders, run `./tools/render_blender_showcase.sh`
-from the project root. It uses the managed
-shared Blender LTS runtime and defaults to neutral/final. Final quality chooses
-Cycles when engine is auto, caps adaptive sampling at 512 with threshold 0.01,
-denoises and writes 16-bit PNGs. The neutral look uses white area softboxes,
-matte staging and no bloom/DOF/motion blur. Glam remains the direct generator's
-default look; preview remains its default quality.
+For a neutral hero still, pass `--look neutral --quality final --render-still`.
+With the automatic engine, final quality uses Cycles with adaptive sampling,
+a 512-sample cap, denoising and 16-bit PNGs. The neutral look uses white area
+softboxes and matte staging with bloom, depth of field and motion blur disabled.
+The generator defaults to glam lighting and preview quality.
 
 Cycles selects OptiX then CUDA in auto mode and reports the actual device.
 A requested unavailable GPU fails; CPU is available only through explicit

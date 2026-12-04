@@ -35,12 +35,6 @@
 - Neutral and glam lighting both preserve the intended albedo.
 - Fine geometry survives motion blur and the final delivery resolution.
 
-
-For multi-asset devlogs on this workstation, prefer `tools/render_showcase_reel.py` over the legacy host-Godot single-shot helper. Its JSON shot list makes component framing reproducible and yields both captioned delivery and clean footage; see `specs/reel-capture.md`.
-
-Use `--quality final` for 4K-to-1080p Godot recording with better encoding;
-the normal `high` preset already improves shadow filtering and AO/reflections.
-Use `./tools/render_blender_showcase.sh --asset assets/showcase/model.glb
---output artifacts/hero/studio.blend --render-still` for a neutral Cycles hero.
-The Blender preset has its own cameras/animation ranges; inspect its framing
-before rendering a sequence. See `specs/render-quality.md`.
+Use the [Godot movie helper](../README.md#record-a-turntable-or-fly-through) for
+a turntable or fly-through. For a Blender hero still, see the
+[lighting and render guide](render-quality/README.md).

@@ -175,6 +175,8 @@ func _collect_bounds(root: Node) -> AABB:
 	var merged: AABB = AABB()
 	var has_bounds := false
 	for mesh_instance in _collect_mesh_instances(root):
+		if not mesh_instance.is_visible_in_tree():
+			continue
 		var local_bounds: AABB = mesh_instance.get_aabb()
 		var relative_transform: Transform3D = (
 			global_transform.affine_inverse() * mesh_instance.global_transform

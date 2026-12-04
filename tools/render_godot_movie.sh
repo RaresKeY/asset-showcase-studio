@@ -31,13 +31,10 @@ if [[ ! "$FPS" =~ ^[1-9][0-9]*$ ]] || \
   exit 2
 fi
 
-GODOT="${GODOT_BIN:-}"
-if [[ -z "$GODOT" ]]; then
-  GODOT="$(command -v godot4 || command -v godot || true)"
-fi
-if [[ -z "$GODOT" ]]; then
-  echo "Godot 4 was not found. Set GODOT_BIN=/absolute/path/to/godot." >&2
-  exit 127
+FRAMES="$(awk -v fps="$FPS" -v seconds="$DURATION" 'BEGIN { printf "%d", fps * seconds + 0.5 }')"
+if (( FRAMES < 1 )); then
+  echo "Duration and FPS must produce at least one frame." >&2
+  exit 2
 fi
 
 if [[ "$OUTPUT" != /* ]]; then
@@ -47,7 +44,6 @@ BASE="${OUTPUT%.*}"
 AVI="${BASE}.avi"
 MP4="${BASE}.mp4"
 mkdir -p "$(dirname "$AVI")"
-FRAMES="$(awk -v fps="$FPS" -v seconds="$DURATION" 'BEGIN { printf "%d", fps * seconds + 0.5 }')"
 
 USER_ARGS=(--clean-capture)
 if [[ -n "$ASSET_PATH" ]]; then
@@ -55,8 +51,7 @@ if [[ -n "$ASSET_PATH" ]]; then
 fi
 
 echo "Recording $MODE: ${DURATION}s, ${FPS} fps, $RESOLUTION"
-"$GODOT" \
-  --path "$ROOT" \
+"$ROOT/play.sh" \
   --write-movie "$AVI" \
   --fixed-fps "$FPS" \
   --resolution "$RESOLUTION" \

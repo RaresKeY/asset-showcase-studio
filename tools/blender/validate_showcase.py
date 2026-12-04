@@ -86,7 +86,8 @@ def main() -> None:
             errors.append(f"missing shot markers: {sorted(missing_markers)}")
         if scene.camera is None:
             errors.append("master scene has no active camera")
-        if not scene.use_nodes or scene.node_tree.nodes.get("Subtle Practical Bloom") is None:
+        compositor = scene.compositing_node_group if bpy.app.version >= (5, 0, 0) else scene.node_tree
+        if compositor is None or compositor.nodes.get("Subtle Practical Bloom") is None:
             errors.append("compositor bloom chain is missing")
         turntable = bpy.data.objects.get("RIG_Turntable")
         orbit_rig = bpy.data.objects.get("RIG_CameraOrbit")

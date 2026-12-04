@@ -729,19 +729,30 @@ def configure_world(scene: bpy.types.Scene) -> None:
 
 
 def configure_compositor(scene: bpy.types.Scene, look: str = "glam") -> None:
-    scene.use_nodes = True
-    tree = scene.node_tree
-    tree.nodes.clear()
+    if bpy.app.version >= (5, 0, 0):
+        tree = bpy.data.node_groups.new("Showcase Compositor", "CompositorNodeTree")
+        scene.compositing_node_group = tree
+        tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        composite = tree.nodes.new("NodeGroupOutput")
+    else:
+        scene.use_nodes = True
+        tree = scene.node_tree
+        tree.nodes.clear()
+        composite = tree.nodes.new("CompositorNodeComposite")
     render_layers = tree.nodes.new("CompositorNodeRLayers")
     render_layers.name = "Render Layers"
     glare = tree.nodes.new("CompositorNodeGlare")
     glare.name = "Subtle Practical Bloom"
-    glare.glare_type = "FOG_GLOW"
-    glare.quality = "HIGH"
-    glare.threshold = 1.15
-    glare.size = 7
+    if "Type" in glare.inputs:
+        glare.inputs["Type"].default_value = "Fog Glow"
+        glare.inputs["Quality"].default_value = "High"
+        glare.inputs["Threshold"].default_value = 1.15
+    else:
+        glare.glare_type = "FOG_GLOW"
+        glare.quality = "HIGH"
+        glare.threshold = 1.15
+        glare.size = 7
     glare.mute = look == "neutral"
-    composite = tree.nodes.new("CompositorNodeComposite")
     viewer = tree.nodes.new("CompositorNodeViewer")
     render_layers.location = (-320, 0)
     glare.location = (-80, 0)

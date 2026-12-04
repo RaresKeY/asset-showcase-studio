@@ -1,9 +1,9 @@
 .godot/
 .import/
 recordings/*
+!recordings/.gdignore
 !recordings/.gitkeep
 renders/
-/assets/showcase/asset-cleanup-live-test/
 *.avi
 *.mp4
 *.mov
@@ -13,4 +13,3 @@ __pycache__/
 *.pyc
 
 /artifacts/
-/assets/showcase/example/

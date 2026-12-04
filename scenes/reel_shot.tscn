@@ -1,8 +1,0 @@
-[gd_scene load_steps=3 format=3]
-[ext_resource type="PackedScene" path="res://scenes/showcase_studio.tscn" id="1"]
-[ext_resource type="Script" path="res://scripts/reel_shot.gd" id="2"]
-[node name="ReelShot" type="Node3D"]
-script = ExtResource("2")
-metadata/canonical_capture_exempt_reason = "Finite recorder; camera and stage owned by ShowcaseStudio"
-[node name="ShowcaseStudio" parent="." instance=ExtResource("1")]
-start_with_ui_visible = false

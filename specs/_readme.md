@@ -1,7 +1,11 @@
 # Specs map
 
-Current project launch behavior is documented in [local-launch.md](local-launch.md). Existing product/build guidance remains in `README.md`.
+Asset Showcase Studio provides an interactive Godot stage with a procedural
+placeholder, support for importing models, and single-shot capture. The
+optional Blender generator builds a standalone studio for the same workflow.
+See the [README](../README.md) for setup and controls.
 
-[Finite reel capture](reel-capture.md) owns shot-list recording, neutral presentation, offscreen hardware execution and bounded video intermediates.
-
-[Render quality](render-quality.md) owns neutral softboxes, reflection/background separation, matte presentation and Godot/Blender capture presets.
+- [Local launch](local-launch.md) covers the editor, shell launcher, model paths,
+  single-shot movie helper and validation commands.
+- [Render quality](render-quality.md) covers the studio lights, material
+  presentation and optional Blender renderer.

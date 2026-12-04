@@ -55,8 +55,37 @@ func _initialize() -> void:
 	if is_equal_approx(initial_rotation, turntable.rotation.y):
 		_fail("Turntable did not rotate during deterministic process step.")
 		return
+	if not _fits_visible_mesh(asset_slot):
+		_fail("Hidden geometry affected asset size, centering or grounding.")
+		return
 	print("SHOWCASE_SMOKE_TEST_OK")
 	quit(0)
+
+func _fits_visible_mesh(asset_slot: ShowcaseAssetSlot) -> bool:
+	var source := Node3D.new()
+	var hidden_group := Node3D.new()
+	hidden_group.hide()
+	hidden_group.position.x = 100.0
+	source.add_child(hidden_group)
+	hidden_group.owner = source
+	for parent: Node3D in [source, hidden_group]:
+		var mesh_instance := MeshInstance3D.new()
+		mesh_instance.mesh = BoxMesh.new()
+		parent.add_child(mesh_instance)
+		mesh_instance.owner = source
+	var fixture := PackedScene.new()
+	var result := fixture.pack(source)
+	source.free()
+	if result != OK:
+		return false
+
+	var fitted: Array[AABB] = []
+	asset_slot.asset_fitted.connect(fitted.append, CONNECT_ONE_SHOT)
+	if not asset_slot.mount_scene(fixture, "Visible bounds fixture", Vector3.ZERO, true) or fitted.size() != 1:
+		return false
+	var size := minf(asset_slot.target_height, asset_slot.target_diameter)
+	var expected := AABB(Vector3(-size * 0.5, asset_slot.vertical_offset, -size * 0.5), Vector3.ONE * size)
+	return fitted[0].is_equal_approx(expected)
 
 func _fail(message: String) -> void:
 	push_error(message)
