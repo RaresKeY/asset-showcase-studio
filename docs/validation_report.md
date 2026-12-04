@@ -1,5 +1,19 @@
 # Validation report
 
+## Public edition checks
+
+- The source archive passed the static validator and all four parser guards.
+- Godot 4.7.2 passed both imports and the native smoke suite. The suite covers
+  visible asset fitting, mesh-line overlays and rejected capture inputs.
+- Offscreen Forward+ capture produced 12-frame AVI and MP4 files at 12 FPS. The
+  placeholder turntable was 640×360 and the imported OBJ fly-through was
+  800×450. Both formats fully decoded at both sizes. A missing model and a
+  simulated encoder failure preserved previous outputs.
+- Blender 5.3 generated the default studio, rendered a hero PNG and reopened
+  the `.blend` with all three cameras and the dedicated fly-through scene.
+
+## Earlier validation
+
 Review date: 2026-08-10
 
 ## Passed in the build environment

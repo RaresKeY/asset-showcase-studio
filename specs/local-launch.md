@@ -13,10 +13,12 @@ and user arguments such as `-- --asset=res://assets/showcase/model.glb`.
 `--mute` selects Godot's Dummy audio driver.
 
 `tools/render_godot_movie.sh` shares the launcher and records a fixed number of
-frames from the turntable or fly-through scene. It accepts a project asset path
-or uses the placeholder and retains the AVI master. If FFmpeg is available, it
-also writes an H.264 MP4. Relative movie paths resolve from the project root.
-An explicitly requested model must load before a recording can be delivered.
+frames from the turntable or fly-through scene. It sets the requested pixel size
+in a temporary project settings copy that shares the original assets and imports.
+It accepts a project asset path or uses the placeholder and retains the AVI
+master. If FFmpeg is available, it also writes an H.264 MP4. Relative movie paths
+resolve from the project root. A failed asset load or encode preserves any
+existing recordings at the destination.
 
 Run `python3 tools/validate_project.py`, `python3 tools/test_static_guards.py`
 and `./tools/validate_godot.sh` from a source-only checkout. The native wrapper
